@@ -6,19 +6,22 @@
 (defvar my/org-directory
   (pcase system-type
     ('windows-nt "C:/Users/SAttwell/Documents/org/")
-    ('darwin "~/org-files/"))
-  "Root directory for org files, OS-dependent.")
+    (_ "~/org-files/"))
+  "Root directory for org files, OS-dependent.
+Windows (the school thin clients) keeps org files under Documents.
+macOS, Linux and anything else fall through to ~/org-files/, so a new
+platform gets a working default rather than nil.")
 
 (defvar my/default-directory
   (pcase system-type
     ('windows-nt "C:/Users/SAttwell/Documents/org/")
-    ('darwin "~/org-files/"))
+    (_ "~/org-files/"))
   "Default directory for file operations, OS-dependent.")
 
 ;; ============================================================
 ;; LOAD CONFIG MODULES
 ;; ============================================================
-(add-to-list 'load-path "~/.emacs.d/config")
+(add-to-list 'load-path (expand-file-name "config" user-emacs-directory))
 
 (load "performance-config")
 (load "org-config")
@@ -42,12 +45,45 @@
 (custom-set-variables
  '(package-selected-packages
    '(all-the-icons-dired all-the-icons-ivy all-the-icons-ivy-rich all-the-icons-nerd-fonts counsel evil ivy-rich nerd-icons-dired org-bullets org-modern)))
+(defun my/font-family (&optional frame)
+  "Return the font family for the default face on FRAME.
+FRAME matters: `font-family-list' reports the *selected* frame when
+called with no argument, and under a daemon that is the initial
+terminal frame, which knows no fonts at all.  Querying without a frame
+would therefore always fall through to the last resort."
+  (pcase system-type
+    ('windows-nt "Px437 IBM VGA 9x16")
+    ('darwin "MartianMono NFM")
+    (_ (let ((available (font-family-list frame)))
+         (or (seq-find (lambda (f) (member f available))
+                       '("Px437 IBM VGA 9x16" "Px437 IBM VGA 8x16"
+                         "JetBrainsMono Nerd Font" "JetBrainsMono NF"
+                         "Noto Sans Mono" "Liberation Mono"))
+             "Monospace")))))
+
+(defun my/apply-default-face (&optional frame)
+  "Apply the default face to FRAME, once it is graphical.
+Runs per frame rather than once at startup so that frames created by
+emacsclient against a daemon get the right font."
+  (when (display-graphic-p frame)
+    (set-face-attribute 'default frame
+                        :family (my/font-family frame)
+                        :height 130
+                        :background "black"
+                        :foreground "ghost white")))
+
 (custom-set-faces
  (pcase system-type
    ('windows-nt
     '(default ((t (:inherit nil :extend nil :stipple nil :background "gray23" :foreground "ghost white" :inverse-video nil :box nil :strike-through nil :overline nil :underline nil :slant normal :weight regular :height 130 :width normal :foundry "outline" :family "Px437 IBM VGA 9x16")))))
    ('darwin
     '(default ((t (:inherit nil :extend nil :stipple nil :background "black" :foreground "ghost white" :inverse-video nil :box nil :strike-through nil :overline nil :underline nil :slant normal :weight regular :height 130 :width normal :foundry "outline" :family "MartianMono NFM")))))))
+
+;; Windows and macOS are handled by `custom-set-faces' above; everywhere
+;; else the font has to be chosen per-frame so daemon frames work.
+(unless (memq system-type '(windows-nt darwin))
+  (add-hook 'after-make-frame-functions #'my/apply-default-face)
+  (my/apply-default-face))
 
 ;; ============================================================
 ;; PACKAGE MANAGEMENT
@@ -127,6 +163,10 @@
 
 ;; Enable recentf mode that maintains a list of recently opened files
 (recentf-mode 1)
+
+;; Reload unmodified buffers when their file changes on disk (org-sync pulls,
+;; edits made outside Emacs), so a stale buffer can't be saved over newer work.
+(global-auto-revert-mode 1)
 
 ;; Hide temporary files (ending in ~) in dired
 (require 'dired-x)
