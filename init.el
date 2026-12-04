@@ -110,6 +110,34 @@ emacsclient against a daemon get the right font."
 (require 'evil)
 (evil-mode 1)
 
+;; Vim habit: :q / :Q / :wq / :x close the current buffer and drop back to
+;; dired instead of quitting Emacs. :qa still quits Emacs properly.
+(evil-define-command my/evil-quit-to-dired (&optional force)
+  "Kill the current buffer and show dired for its directory.
+With FORCE (:q!), discard unsaved changes without asking.
+Quitting a dired buffer just closes it."
+  :repeat nil
+  (interactive "<!>")
+  (let ((dir (if buffer-file-name
+                 (file-name-directory buffer-file-name)
+               default-directory))
+        (was-dired (derived-mode-p 'dired-mode)))
+    (when force (set-buffer-modified-p nil))
+    (when (kill-buffer)
+      (unless was-dired (dired dir)))))
+
+(evil-define-command my/evil-save-and-quit-to-dired (&optional force)
+  "Save the current buffer, then close it like `my/evil-quit-to-dired'."
+  :repeat nil
+  (interactive "<!>")
+  (when buffer-file-name (save-buffer))
+  (my/evil-quit-to-dired force))
+
+(evil-ex-define-cmd "q[uit]" #'my/evil-quit-to-dired)
+(evil-ex-define-cmd "Q" #'my/evil-quit-to-dired)
+(evil-ex-define-cmd "wq" #'my/evil-save-and-quit-to-dired)
+(evil-ex-define-cmd "x[it]" #'my/evil-save-and-quit-to-dired)
+
 ;; ============================================================
 ;; UI / MINIBUFFER IMPROVEMENTS
 ;; ============================================================
