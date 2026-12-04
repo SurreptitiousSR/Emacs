@@ -28,6 +28,7 @@ platform gets a working default rather than nil.")
 (load "gtd-config")
 (load "org-sync")
 (load "timetable-config")
+(load "class-logbooks")   ; after org-config: uses my-org-capture-map
 
 ;; Org directory
 (with-eval-after-load 'org
@@ -410,46 +411,8 @@ Quitting a dired buffer just closes it."
 ;; Enable visual line wrapping (word wrap)
 (global-visual-line-mode 1)
 
-;; ============================================================
-;; AGENDA: RET opens logbook for lessons
-;; ============================================================
-(defvar my/class-logbook-map
-  '(("10LS/"    . "10ls.logbook.org")
-    ("11LS/"    . "11ls.logbook.org")
-    ("7S/"      . "7s.logbook.org")
-    ("8S/"      . "8s.logbook.org")
-    ("8L/"      . "8l.logbook.org")
-    ("9L/"      . "9l.logbook.org")
-    ;; 7L and 9S are each split across two teaching groups, so these must
-    ;; match on the full code including the teacher. A bare "7L/" or "9S/"
-    ;; here would send both groups to the same logbook.
-    ("7L/ScMBN" . "7l-mbn.logbook.org")
-    ("7L/ScRDS" . "7l-rds.logbook.org")
-    ("9S/ScRDS" . "9s-rds.logbook.org")
-    ("9S/ScHUR" . "9s-hur.logbook.org"))
-  "Maps class code patterns to logbook filenames for agenda RET.")
-
-(defun my/agenda-goto-or-logbook ()
-  "On a timetable lesson, open its logbook. Otherwise, default agenda-goto."
-  (interactive)
-  (let* ((line (buffer-substring-no-properties (line-beginning-position) (line-end-position)))
-         (logbook
-          (catch 'found
-            (dolist (pair my/class-logbook-map)
-              (when (string-match-p (regexp-quote (car pair)) line)
-                (throw 'found (cdr pair)))))))
-    (if logbook
-        (let ((path (expand-file-name logbook my/org-directory)))
-          (find-file path)
-          (goto-char (point-min))
-          (when (re-search-forward "^\\* LOG" nil t)
-            (beginning-of-line)
-            (org-show-subtree)
-            (recenter 0)))
-      (org-agenda-goto))))
-
-(with-eval-after-load 'org-agenda
-  (define-key org-agenda-mode-map (kbd "RET") #'my/agenda-goto-or-logbook))
+;; Agenda RET (open a lesson's logbook) and k (log an entry for it)
+;; are set in config/class-logbooks.el.
 
 ;; ============================================================
 ;; KEYBINDINGS
